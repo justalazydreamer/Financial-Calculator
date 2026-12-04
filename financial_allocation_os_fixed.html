@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Financial Allocation OS // Revised</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;500;600;700&display=swap');
+
+  :root {
+    --bg: #050505;
+    --panel-bg: rgba(10, 12, 18, 0.85);
+    --neon-cyan: #00f0ff;
+    --neon-pink: #ff003c;
+    --neon-yellow: #fcee0a;
+    --neon-green: #00ff66;
+    --neon-purple: #b400ff;
+    --text-main: #e0e6ed;
+    --text-muted: #8ba0b8;
+    --border-color: rgba(0, 240, 255, 0.3);
+    --grid-color: rgba(0, 240, 255, 0.05);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Rajdhani', sans-serif;
+    background-color: var(--bg);
+    color: var(--text-main);
+    min-height: 100vh;
+    background-image: 
+      linear-gradient(var(--grid-color) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-color) 1px, transparent 1px);
+    background-size: 30px 30px;
+    background-position: center center;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  /* Scanline Overlay */
+  body::after {
+    content: " ";
+    display: block;
+    position: fixed;
+    top: 0; left: 0; bottom: 0; right: 0;
+    background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+    z-index: 2;
+    background-size: 100% 2px, 3px 100%;
+    pointer-events: none;
+  }
+
+  .app {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 40px 20px 100px;
+    position: relative;
+    z-index: 10;
+  }
+
+  /* ---------- HEADER / HUD ---------- */
+  .hud-header {
+    border-left: 3px solid var(--neon-cyan);
+    padding-left: 20px;
+    margin-bottom: 40px;
+    position: relative;
+  }
+
+  .hud-header::before {
+    content: '';
+    position: absolute;
+    left: -3px; top: 0;
+    width: 3px; height: 30%;
+    background: var(--neon-pink);
+    box-shadow: 0 0 10px var(--neon-pink);
+  }
+
+  .sys-tag {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    color: var(--neon-cyan);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .sys-tag::before {
+    content: '';
+    display: inline-block;
+    width: 8px; height: 8px;
+    background: var(--neon-cyan);
+    border-radius: 50%;
+    box-shadow: 0 0 8px var(--neon-cyan);
+    animation: blink 1s infinite alternate;
+  }
+
+  @keyframes blink { 0% { opacity: 1; } 100% { opacity: 0.3; } }
+
+  h1 {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(28px, 5vw, 48px);
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    text-transform: uppercase;
+    text-shadow: 2px 2px 0px rgba(255, 0, 60, 0.5), -2px -2px 0px rgba(0, 240, 255, 0.5);
+  }
+
+  .subtitle {
+    font-size: 16px;
+    color: var(--text-muted);
+    margin-top: 10px;
+    max-width: 600px;
+    letter-spacing: 0.03em;
+  }
+
+  /* ---------- PANELS ---------- */
+  .cyber-panel {
+    background: var(--panel-bg);
+    border: 1px solid var(--border-color);
+    position: relative;
+    padding: 30px;
+    margin-bottom: 30px;
+    backdrop-filter: blur(10px);
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 20px), calc(100% - 20px) 100%, 0 100%);
+    box-shadow: inset 0 0 20px rgba(0, 240, 255, 0.05);
+  }
+
+  .cyber-panel::before, .cyber-panel::after {
+    content: '';
+    position: absolute;
+    width: 15px; height: 15px;
+    border: 2px solid var(--neon-cyan);
+  }
+
+  .cyber-panel::before { top: 0; left: 0; border-right: none; border-bottom: none; }
+  .cyber-panel::after { bottom: 0; right: 0; border-left: none; border-top: none; }
+
+  .panel-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    color: var(--neon-cyan);
+    margin-bottom: 25px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-transform: uppercase;
+  }
+
+  .panel-title span {
+    background: var(--neon-cyan);
+    color: var(--bg);
+    padding: 2px 8px;
+    font-size: 12px;
+    font-weight: 900;
+  }
+
+  /* ---------- INPUT GRID ---------- */
+  .input-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 20px;
+  }
+
+  .input-group label {
+    display: block;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-main);
+    margin-bottom: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .input-group .label-desc {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+    display: block;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
+  .input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    background: rgba(0,0,0,0.6);
+    border: 1px solid rgba(0, 240, 255, 0.3);
+    transition: all 0.3s;
+  }
+
+  .input-wrap:focus-within {
+    border-color: var(--neon-cyan);
+    box-shadow: 0 0 15px rgba(0, 240, 255, 0.3);
+  }
+
+  .currency {
+    padding: 0 0 0 15px;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--neon-pink);
+  }
+
+  .input-wrap input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: #fff;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    padding: 15px;
+    width: 100%;
+  }
+
+  .input-wrap input::-webkit-outer-spin-button,
+  .input-wrap input::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+  select {
+    width: 100%;
+    background: rgba(0,0,0,0.6);
+    border: 1px solid rgba(0, 240, 255, 0.3);
+    color: var(--text-main);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 15px;
+    outline: none;
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%2300f0ff' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 15px center;
+    text-transform: uppercase;
+  }
+
+  select:focus { border-color: var(--neon-cyan); box-shadow: 0 0 15px rgba(0, 240, 255, 0.3); }
+
+  /* ---------- PROGRESS BAR / HP BAR ---------- */
+  .bar-container {
+    display: flex;
+    height: 24px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    margin-bottom: 30px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .bar-segment {
+    height: 100%;
+    transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    position: relative;
+  }
+
+  .bar-segment::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+    animation: slide 2s infinite;
+  }
+
+  @keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+
+  .bar-segment.fixed { background: #5c6d7e; box-shadow: 0 0 10px #5c6d7e; }
+  .bar-segment.ef { background: var(--neon-cyan); box-shadow: 0 0 10px var(--neon-cyan); }
+  .bar-segment.debt { background: var(--neon-pink); box-shadow: 0 0 10px var(--neon-pink); }
+  .bar-segment.invest { background: var(--neon-green); box-shadow: 0 0 10px var(--neon-green); }
+  .bar-segment.savings { background: var(--neon-purple); box-shadow: 0 0 10px var(--neon-purple); }
+  .bar-segment.luho { background: var(--neon-yellow); box-shadow: 0 0 10px var(--neon-yellow); }
+
+  /* ---------- RESULT CARDS ---------- */
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 15px;
+  }
+
+  .stat-card {
+    background: rgba(0,0,0,0.4);
+    border: 1px solid rgba(255,255,255,0.1);
+    padding: 20px;
+    position: relative;
+    transition: all 0.3s;
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+  }
+
+  .stat-card:hover {
+    border-color: var(--neon-cyan);
+    transform: translateY(-3px);
+    box-shadow: 0 5px 20px rgba(0, 240, 255, 0.1);
+  }
+
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 2px;
+  }
+
+  .stat-card[data-color="slate"]::before { background: #5c6d7e; }
+  .stat-card[data-color="cyan"]::before { background: var(--neon-cyan); }
+  .stat-card[data-color="pink"]::before { background: var(--neon-pink); }
+  .stat-card[data-color="green"]::before { background: var(--neon-green); }
+  .stat-card[data-color="purple"]::before { background: var(--neon-purple); }
+  .stat-card[data-color="yellow"]::before { background: var(--neon-yellow); }
+
+  .stat-label {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+    text-transform: uppercase;
+  }
+
+  .stat-amount {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 22px;
+    font-weight: 700;
+    margin-bottom: 5px;
+    text-shadow: 0 0 10px rgba(255,255,255,0.2);
+  }
+
+  .stat-pct {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .stat-sub {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 10px;
+    line-height: 1.4;
+    border-top: 1px solid rgba(255,255,255,0.05);
+    padding-top: 8px;
+  }
+
+  /* ---------- SYSTEM WARNINGS ---------- */
+  .sys-warnings {
+    margin-top: 25px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .sys-warning {
+    background: rgba(255, 0, 60, 0.1);
+    border: 1px solid var(--neon-pink);
+    border-left: 4px solid var(--neon-pink);
+    padding: 15px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #ffb3c1;
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    letter-spacing: 0.02em;
+    animation: pulseRed 2s infinite;
+  }
+
+  @keyframes pulseRed {
+    0% { box-shadow: 0 0 0 0 rgba(255, 0, 60, 0.4); }
+    70% { box-shadow: 0 0 0 10px rgba(255, 0, 60, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(255, 0, 60, 0); }
+  }
+
+  .sys-warning-icon {
+    font-family: 'Orbitron', sans-serif;
+    background: var(--neon-pink);
+    color: #000;
+    width: 24px; height: 24px;
+    display: grid; place-items: center;
+    font-weight: 900;
+    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+    flex-shrink: 0;
+  }
+
+  /* ---------- WATERFALL ---------- */
+  .waterfall {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .wf-step {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 20px;
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.05);
+    transition: all 0.3s;
+  }
+
+  .wf-step.done {
+    border-color: rgba(0, 240, 255, 0.3);
+    background: rgba(0, 240, 255, 0.05);
+  }
+
+  .wf-num {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 18px;
+    font-weight: 900;
+    color: var(--text-muted);
+    width: 40px;
+    text-align: center;
+  }
+
+  .wf-step.done .wf-num { color: var(--neon-cyan); }
+
+  .wf-content { flex: 1; }
+  .wf-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 4px;
+    letter-spacing: 0.05em;
+  }
+  .wf-desc { font-size: 13px; color: var(--text-muted); }
+  
+  .wf-amount {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--neon-cyan);
+    text-shadow: 0 0 8px rgba(0,240,255,0.5);
+  }
+
+  /* ---------- MENTOR NOTES (DETAILS) ---------- */
+  details {
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+    background: rgba(0,0,0,0.2);
+    margin-bottom: 10px;
+  }
+
+  summary {
+    cursor: pointer;
+    padding: 20px;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-main);
+    list-style: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    text-transform: uppercase;
+  }
+
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: '[+]'; color: var(--neon-cyan); }
+  details[open] summary::after { content: '[-]'; color: var(--neon-pink); }
+  details[open] summary { color: var(--neon-cyan); border-bottom: 1px solid rgba(255,255,255,0.05); }
+
+  .note-body {
+    font-size: 14px;
+    color: var(--text-muted);
+    line-height: 1.6;
+    padding: 20px;
+  }
+  .note-body strong { color: var(--neon-cyan); }
+
+  @media (max-width: 600px) {
+    .app { padding: 20px 15px 60px; }
+    .cyber-panel { padding: 20px; }
+    .cards-grid { grid-template-columns: 1fr; }
+    .wf-step { flex-wrap: wrap; }
+    .wf-amount { width: 100%; text-align: left; padding-left: 60px; margin-top: 10px; }
+  }
+</style>
+
+<style>
+  .note-disclaimer {
+    margin-top: 18px;
+    padding: 14px 16px;
+    border-left: 3px solid var(--neon-yellow);
+    background: rgba(252, 238, 10, 0.06);
+    color: var(--text-muted);
+    font-size: 13px;
+    line-height: 1.55;
+  }
+  .input-group input:focus-visible, select:focus-visible {
+    outline: 2px solid var(--neon-cyan);
+    outline-offset: 2px;
+  }
+  .wf-step.skipped { opacity: 0.58; }
+  .stat-sub { overflow-wrap: anywhere; }
+</style>
+
+</head>
+<body>
+<div class="app">
+  <header class="hud-header">
+    <div class="sys-tag">SYSTEM ONLINE // NO-BS FINANCIAL ENGINE</div>
+    <h1>FINANCIAL <span style="color:var(--neon-cyan);">ALLOCATION OS</span></h1>
+    <p class="subtitle">Isang monthly cash-allocation planner para makita kung paano hahatiin ang take-home income sa essentials, emergency fund, debt, savings, at iba pa.</p>
+  </header>
+
+  <section class="cyber-panel">
+    <div class="panel-title"><span>01</span> ILAGAY ANG MGA NUMERO DITO</div>
+    <div class="input-grid">
+      <div class="input-group">
+        <label for="income">Buwanang Sahod (Take-Home)</label>
+        <span class="label-desc">Net pay na aktuwal na natatanggap mo, hindi gross salary.</span>
+        <div class="input-wrap"><span class="currency">₱</span><input type="number" id="income" value="50000" step="1000" min="0" inputmode="decimal"></div>
+      </div>
+
+      <div class="input-group">
+        <label for="fixed">Buwanang Essential Expenses</label>
+        <span class="label-desc">Rent, basic food, utilities, required transport, at iba pang necessities.</span>
+        <div class="input-wrap"><span class="currency">₱</span><input type="number" id="fixed" value="25000" step="1000" min="0" inputmode="decimal"></div>
+      </div>
+
+      <div class="input-group">
+        <label for="debt">High-Interest Debt Balance</label>
+        <span class="label-desc">Kabuuang natitirang balance, hindi ang monthly payment.</span>
+        <div class="input-wrap"><span class="currency">₱</span><input type="number" id="debt" value="0" step="1000" min="0" inputmode="decimal"></div>
+      </div>
+
+      <div class="input-group">
+        <label for="debtMin">Required Minimum Debt Payment / Buwan</label>
+        <span class="label-desc">Ilagay ang minimum due na nakasaad sa bill o loan statement. Zero kung walang utang.</span>
+        <div class="input-wrap"><span class="currency">₱</span><input type="number" id="debtMin" value="0" step="100" min="0" inputmode="decimal"></div>
+      </div>
+
+      <div class="input-group">
+        <label for="currentEF">Current Emergency Fund</label>
+        <span class="label-desc">Kasalukuyang ipon na nakalaan talaga para sa emergencies.</span>
+        <div class="input-wrap"><span class="currency">₱</span><input type="number" id="currentEF" value="0" step="1000" min="0" inputmode="decimal"></div>
+      </div>
+
+      <div class="input-group">
+        <label for="stability">Emergency Fund Target</label>
+        <select id="stability">
+          <option value="3">3 months of essential expenses</option>
+          <option value="6" selected>6 months of essential expenses</option>
+          <option value="9">9 months of essential expenses</option>
+        </select>
+      </div>
+
+      <div class="input-group">
+        <label for="style">Allocation Preset</label>
+        <select id="style">
+          <option value="balanced" selected>Balanced</option>
+          <option value="fire">Growth-focused</option>
+          <option value="debt">Debt-focused</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <section class="cyber-panel">
+    <div class="panel-title"><span>02</span> HATIAN NG PERA MO (RESULTS)</div>
+    <div class="bar-container" id="bar" role="img" aria-label="Monthly income allocation bar">
+      <div class="bar-segment fixed" id="bar-fixed"></div>
+      <div class="bar-segment ef" id="bar-ef"></div>
+      <div class="bar-segment debt" id="bar-debt"></div>
+      <div class="bar-segment invest" id="bar-invest"></div>
+      <div class="bar-segment savings" id="bar-savings"></div>
+      <div class="bar-segment luho" id="bar-luho"></div>
+    </div>
+
+    <div class="cards-grid">
+      <div class="stat-card" data-color="slate"><div class="stat-label">Essential Costs</div><div class="stat-amount" id="fixedAmt">₱0</div><div class="stat-pct" id="fixedPct">0%</div><div class="stat-sub" id="fixedSub">Monthly necessities</div></div>
+      <div class="stat-card" data-color="cyan"><div class="stat-label">Emergency Fund</div><div class="stat-amount" id="efAmt">₱0</div><div class="stat-pct" id="efPct">0%</div><div class="stat-sub" id="efSub">Target: ₱0</div></div>
+      <div class="stat-card" data-color="pink"><div class="stat-label">Debt Payment</div><div class="stat-amount" id="debtAmt">₱0</div><div class="stat-pct" id="debtPct">0%</div><div class="stat-sub" id="debtSub">No high-interest debt</div></div>
+      <div class="stat-card" data-color="green"><div class="stat-label">Investments</div><div class="stat-amount" id="investAmt">₱0</div><div class="stat-pct" id="investPct">0%</div><div class="stat-sub" id="investSub">Planned monthly amount</div></div>
+      <div class="stat-card" data-color="purple"><div class="stat-label">Savings Goals</div><div class="stat-amount" id="savingsAmt">₱0</div><div class="stat-pct" id="savingsPct">0%</div><div class="stat-sub" id="savingsSub">Sinking funds</div></div>
+      <div class="stat-card" data-color="yellow"><div class="stat-label">Guilt-Free / Flexible</div><div class="stat-amount" id="luhoAmt">₱0</div><div class="stat-pct" id="luhoPct">0%</div><div class="stat-sub" id="luhoSub">Remaining planned amount</div></div>
+    </div>
+    <div class="sys-warnings" id="warnings" role="alert" aria-live="polite"></div>
+  </section>
+
+  <section class="cyber-panel">
+    <div class="panel-title"><span>03</span> ALLOCATION ORDER / CALCULATION FLOW</div>
+    <div class="waterfall">
+      <div class="wf-step" id="wf-min"><div class="wf-num">1</div><div class="wf-content"><div class="wf-title">Required Minimum Debt Payment</div><div class="wf-desc" id="wfMinDesc">Bayaran muna ang required minimum kung may utang.</div></div><div class="wf-amount" id="wfMinAmt">₱0/mo</div></div>
+      <div class="wf-step" id="wf-ef"><div class="wf-num">2</div><div class="wf-content"><div class="wf-title">Emergency Fund Contribution</div><div class="wf-desc" id="wfEfDesc">Build toward the selected months-of-expenses target.</div></div><div class="wf-amount" id="wfEfAmt">₱0/mo</div></div>
+      <div class="wf-step" id="wf-extra-debt"><div class="wf-num">3</div><div class="wf-content"><div class="wf-title">Additional Debt Payoff</div><div class="wf-desc" id="wfExtraDebtDesc">Extra payment after the required minimum and EF contribution.</div></div><div class="wf-amount" id="wfExtraDebtAmt">₱0/mo</div></div>
+      <div class="wf-step" id="wf-invest"><div class="wf-num">4</div><div class="wf-content"><div class="wf-title">Investments</div><div class="wf-desc" id="wfInvestDesc">Preset-based target, limited by the remaining cash.</div></div><div class="wf-amount" id="wfInvestAmt">₱0/mo</div></div>
+      <div class="wf-step" id="wf-savings"><div class="wf-num">5</div><div class="wf-content"><div class="wf-title">Savings Goals</div><div class="wf-desc" id="wfSavingsDesc">Planned savings for non-emergency goals.</div></div><div class="wf-amount" id="wfSavingsAmt">₱0/mo</div></div>
+      <div class="wf-step" id="wf-luho"><div class="wf-num">6</div><div class="wf-content"><div class="wf-title">Guilt-Free / Flexible Spending</div><div class="wf-desc" id="wfLuhoDesc">Whatever remains after the planned allocations.</div></div><div class="wf-amount" id="wfLuhoAmt">₱0/mo</div></div>
+    </div>
+    <div class="note-disclaimer">Hindi ito strict “ubusin muna ang isang category bago ang kasunod.” Binabayaran muna ng model ang required debt minimum; pagkatapos, hinahati ang natitirang cash ayon sa napiling preset at caps. Ang percentages ay planning assumptions ng calculator, hindi official formulas ng mga author o investment strategy.</div>
+  </section>
+
+  <section class="cyber-panel">
+    <div class="panel-title"><span>04</span> REFERENCE NOTES</div>
+    <details>
+      <summary>Conscious Spending Plan // Reference</summary>
+      <div class="note-body">Ang Conscious Spending Plan ni Ramit Sethi ay isang framework para paghiwalayin ang fixed costs, investments, savings, at guilt-free spending. Ang mga percentage range na madalas gamitin bilang starting point ay hindi universal rules. Itong calculator ay gumagamit ng sarili nitong presets at hindi eksaktong implementation ng kanyang plan.</div>
+    </details>
+    <details>
+      <summary>Allocation Presets // Exact Calculator Rules</summary>
+      <div class="note-body">Ang preset rates ay sariling assumptions ng calculator, hindi official formula ng ibang tao. Kapag may natitirang debt pagkatapos ng minimum payment, 30% ng available pool ang inilaan sa EF sa lahat ng presets; ang extra debt target ay 30% (Balanced), 25% (Growth-focused), o 50% (Debt-focused) ng natitirang pool pagkatapos ng EF. Kapag wala nang debt, EF target share ay 50% (Balanced / Debt-focused) o 40% (Growth-focused). Investment targets ay 10%, 40%, at 5% ng income ayon sa preset; savings target ay 5% sa lahat. Lahat ay nililimitahan ng aktuwal na natitirang cash at debt balance.</div>
+    </details>
+    <details>
+      <summary>50 / 30 / 20 // Budgeting Benchmark</summary>
+      <div class="note-body"><strong>50% needs, 30% wants, 20% savings and debt</strong> ay isang simpleng benchmark. Maaaring hindi ito akma sa lahat ng income levels, household needs, debt obligations, o cost of living. Gamitin bilang comparison lamang, hindi bilang automatic rule.</div>
+    </details>
+    <details>
+      <summary>Debt and Investing // Important Context</summary>
+      <div class="note-body">Iba-iba ang tamang priority depende sa interest rate, minimum due, employer benefits, liquidity needs, taxes, fees, at risk. Hindi kinukuwenta ng calculator na ito ang interest, late fees, investment returns, inflation, o tax. Hindi nito kayang magbigay ng exact debt-free date o forecast.</div>
+    </details>
+    <div class="note-disclaimer">Planning aid lamang ito, hindi financial advice. I-verify ang actual bills, minimum payments, interest rates, at account terms bago gumawa ng financial decision.</div>
+  </section>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  const byId = (id) => document.getElementById(id);
+  const incomeEl = byId('income');
+  const fixedEl = byId('fixed');
+  const debtEl = byId('debt');
+  const debtMinEl = byId('debtMin');
+  const currentEFEl = byId('currentEF');
+  const stabilityEl = byId('stability');
+  const styleEl = byId('style');
+
+  const els = {
+    fixedAmt: byId('fixedAmt'), fixedPct: byId('fixedPct'), fixedSub: byId('fixedSub'),
+    efAmt: byId('efAmt'), efPct: byId('efPct'), efSub: byId('efSub'),
+    debtAmt: byId('debtAmt'), debtPct: byId('debtPct'), debtSub: byId('debtSub'),
+    investAmt: byId('investAmt'), investPct: byId('investPct'), investSub: byId('investSub'),
+    savingsAmt: byId('savingsAmt'), savingsPct: byId('savingsPct'), savingsSub: byId('savingsSub'),
+    luhoAmt: byId('luhoAmt'), luhoPct: byId('luhoPct'), luhoSub: byId('luhoSub'),
+    warnings: byId('warnings'),
+    barFixed: byId('bar-fixed'), barEf: byId('bar-ef'), barDebt: byId('bar-debt'),
+    barInvest: byId('bar-invest'), barSavings: byId('bar-savings'), barLuho: byId('bar-luho'),
+    wfMin: byId('wf-min'), wfEf: byId('wf-ef'), wfExtraDebt: byId('wf-extra-debt'),
+    wfInvest: byId('wf-invest'), wfSavings: byId('wf-savings'), wfLuho: byId('wf-luho'),
+    wfMinAmt: byId('wfMinAmt'), wfEfAmt: byId('wfEfAmt'), wfExtraDebtAmt: byId('wfExtraDebtAmt'),
+    wfInvestAmt: byId('wfInvestAmt'), wfSavingsAmt: byId('wfSavingsAmt'), wfLuhoAmt: byId('wfLuhoAmt'),
+    wfMinDesc: byId('wfMinDesc'), wfEfDesc: byId('wfEfDesc'), wfExtraDebtDesc: byId('wfExtraDebtDesc'),
+    wfInvestDesc: byId('wfInvestDesc'), wfSavingsDesc: byId('wfSavingsDesc'), wfLuhoDesc: byId('wfLuhoDesc')
+  };
+
+  const fmt = new Intl.NumberFormat('en-PH', {
+    style: 'currency', currency: 'PHP', minimumFractionDigits: 0, maximumFractionDigits: 2
+  });
+
+  function readNonNegative(el) {
+    const value = Number(el.value);
+    return Number.isFinite(value) && value > 0 ? value : 0;
+  }
+
+  function setText(el, value) { el.textContent = String(value); }
+  function percent(part, total) { return total > 0 ? (part / total) * 100 : 0; }
+
+  function setBar(el, value, total) {
+    const width = total > 0 ? Math.max(0, Math.min(100, (value / total) * 100)) : 0;
+    el.style.width = width + '%';
+  }
+
+  function buildPlan(input) {
+    const income = input.income;
+    const essentialInput = input.essentials;
+    const debtBalance = input.debtBalance;
+    const debtMinimumInput = input.debtMinimum;
+    const currentEF = input.currentEF;
+    const efMonths = input.efMonths;
+    const style = input.style;
+
+    // Essentials are capped to income for the visual budget; any shortfall is reported separately.
+    const fixed = Math.min(essentialInput, income);
+    const availableAfterEssentials = Math.max(0, income - essentialInput);
+
+    // Never assume a percentage-based minimum. Use the user's actual required payment.
+    const requiredDue = debtBalance > 0 ? Math.min(debtBalance, debtMinimumInput) : 0;
+    const debtMinimumPaid = Math.min(requiredDue, availableAfterEssentials);
+    let pool = Math.max(0, availableAfterEssentials - debtMinimumPaid);
+    let debtRemaining = Math.max(0, debtBalance - debtMinimumPaid);
+
+    const efTarget = essentialInput * efMonths;
+    const efGap = Math.max(0, efTarget - currentEF);
+    const alloc = {
+      fixed,
+      debtMinimum: debtMinimumPaid,
+      ef: 0,
+      debtExtra: 0,
+      debt: debtMinimumPaid,
+      invest: 0,
+      savings: 0,
+      luho: 0
+    };
+
+    if (efGap > 0 && pool > 0) {
+      const efShare = debtRemaining > 0
+        ? 0.30
+        : (style === 'fire' ? 0.40 : 0.50);
+      alloc.ef = Math.min(pool * efShare, efGap);
+      pool -= alloc.ef;
+    }
+
+    if (debtRemaining > 0 && pool > 0) {
+      const debtShare = style === 'debt' ? 0.50 : (style === 'fire' ? 0.25 : 0.30);
+      alloc.debtExtra = Math.min(pool * debtShare, debtRemaining);
+      alloc.debt += alloc.debtExtra;
+      debtRemaining -= alloc.debtExtra;
+      pool -= alloc.debtExtra;
+    }
+
+    const investmentTarget = income * (style === 'fire' ? 0.40 : (style === 'debt' ? 0.05 : 0.10));
+    alloc.invest = Math.min(investmentTarget, pool);
+    pool -= alloc.invest;
+
+    const savingsTarget = income * 0.05;
+    alloc.savings = Math.min(savingsTarget, pool);
+    pool -= alloc.savings;
+
+    alloc.luho = Math.max(0, pool);
+    alloc.debtBalanceAfterPlannedPayment = Math.max(0, debtBalance - alloc.debt);
+    alloc.efTarget = efTarget;
+    alloc.efGap = efGap;
+    alloc.efMonths = efMonths;
+    alloc.minimumDue = requiredDue;
+    alloc.minimumShortfall = Math.max(0, requiredDue - debtMinimumPaid);
+    alloc.minimumInputExceedsBalance = debtMinimumInput > debtBalance && debtBalance > 0;
+    alloc.essentialShortfall = Math.max(0, essentialInput - income);
+    alloc.total = alloc.fixed + alloc.debtMinimum + alloc.ef + alloc.debtExtra + alloc.invest + alloc.savings + alloc.luho;
+    return alloc;
+  }
+
+  function addWarning(message) {
+    const item = document.createElement('div');
+    item.className = 'sys-warning';
+    const icon = document.createElement('div');
+    icon.className = 'sys-warning-icon';
+    icon.textContent = '!';
+    const text = document.createElement('div');
+    text.textContent = message;
+    item.append(icon, text);
+    els.warnings.appendChild(item);
+  }
+
+  function calculate() {
+    const income = readNonNegative(incomeEl);
+    const essentials = readNonNegative(fixedEl);
+    const debtBalance = readNonNegative(debtEl);
+    const debtMinimum = readNonNegative(debtMinEl);
+    const currentEF = readNonNegative(currentEFEl);
+    const efMonths = Number(stabilityEl.value);
+    const style = styleEl.value;
+
+    const alloc = buildPlan({ income, essentials, debtBalance, debtMinimum, currentEF, efMonths, style });
+
+    setText(els.fixedAmt, fmt.format(alloc.fixed));
+    setText(els.fixedPct, percent(alloc.fixed, income).toFixed(1) + '%');
+    setText(els.fixedSub, alloc.essentialShortfall > 0
+      ? 'Shortfall: ' + fmt.format(alloc.essentialShortfall)
+      : 'Essential monthly expenses');
+
+    setText(els.efAmt, fmt.format(alloc.ef));
+    setText(els.efPct, percent(alloc.ef, income).toFixed(1) + '%');
+    setText(els.efSub, alloc.efGap > 0
+      ? 'Remaining gap: ' + fmt.format(alloc.efGap)
+      : 'Target complete');
+
+    setText(els.debtAmt, fmt.format(alloc.debt));
+    setText(els.debtPct, percent(alloc.debt, income).toFixed(1) + '%');
+    setText(els.debtSub, debtBalance > 0
+      ? 'Estimated balance after payment: ' + fmt.format(alloc.debtBalanceAfterPlannedPayment)
+      : 'No high-interest debt entered');
+
+    setText(els.investAmt, fmt.format(alloc.invest));
+    setText(els.investPct, percent(alloc.invest, income).toFixed(1) + '%');
+    setText(els.investSub, 'Preset target: ' + percent(income * (style === 'fire' ? 0.40 : (style === 'debt' ? 0.05 : 0.10)), income).toFixed(0) + '% of income, capped by cash');
+
+    setText(els.savingsAmt, fmt.format(alloc.savings));
+    setText(els.savingsPct, percent(alloc.savings, income).toFixed(1) + '%');
+    setText(els.savingsSub, 'Savings-goal target: 5% of income, capped by cash');
+
+    setText(els.luhoAmt, fmt.format(alloc.luho));
+    setText(els.luhoPct, percent(alloc.luho, income).toFixed(1) + '%');
+    setText(els.luhoSub, 'Remaining amount after planned allocations');
+
+    setBar(els.barFixed, alloc.fixed, income);
+    setBar(els.barEf, alloc.ef, income);
+    setBar(els.barDebt, alloc.debt, income);
+    setBar(els.barInvest, alloc.invest, income);
+    setBar(els.barSavings, alloc.savings, income);
+    setBar(els.barLuho, alloc.luho, income);
+
+    setText(els.wfMinAmt, fmt.format(alloc.debtMinimum) + '/mo');
+    setText(els.wfEfAmt, fmt.format(alloc.ef) + '/mo');
+    setText(els.wfExtraDebtAmt, fmt.format(alloc.debtExtra) + '/mo');
+    setText(els.wfInvestAmt, fmt.format(alloc.invest) + '/mo');
+    setText(els.wfSavingsAmt, fmt.format(alloc.savings) + '/mo');
+    setText(els.wfLuhoAmt, fmt.format(alloc.luho) + '/mo');
+
+    setText(els.wfMinDesc, debtBalance > 0
+      ? 'Input minimum due: ' + fmt.format(alloc.minimumDue) + '; planned payment: ' + fmt.format(alloc.debtMinimum)
+      : 'Walang debt minimum na kailangang bayaran.');
+
+    if (alloc.efGap <= 0) {
+      setText(els.wfEfDesc, 'Kumpleto na ang selected emergency-fund target na ' + fmt.format(alloc.efTarget) + '.');
+    } else if (alloc.ef > 0) {
+      const monthsToTarget = alloc.efGap / alloc.ef;
+      setText(els.wfEfDesc, 'Target: ' + alloc.efMonths + ' months (' + fmt.format(alloc.efTarget) + '). Approx. ' + monthsToTarget.toFixed(1) + ' months at this same contribution, assuming no withdrawals or changes.');
+    } else {
+      setText(els.wfEfDesc, 'May natitirang target gap na ' + fmt.format(alloc.efGap) + ', pero walang cash na available para mag-contribute this month.');
+    }
+
+    setText(els.wfExtraDebtDesc, debtBalance > 0
+      ? 'Extra payment pagkatapos ng minimum at EF contribution. Estimated remaining balance: ' + fmt.format(alloc.debtBalanceAfterPlannedPayment) + ' before interest or fees.'
+      : 'Walang high-interest debt balance na inilagay.');
+    setText(els.wfInvestDesc, 'Preset-based target; hindi ito investment recommendation. Actual allocation is limited by remaining cash.');
+    setText(els.wfSavingsDesc, 'Target: 5% ng income, pero hindi lalampas sa cash na natitira.');
+    setText(els.wfLuhoDesc, alloc.luho > 0
+      ? percent(alloc.luho, income).toFixed(1) + '% ng take-home income ang natira.'
+      : 'Walang natira para sa flexible spending sa kasalukuyang inputs.');
+
+    els.wfMin.classList.toggle('done', debtBalance <= 0 || alloc.minimumShortfall === 0);
+    els.wfEf.classList.toggle('done', alloc.efGap <= 0);
+    els.wfExtraDebt.classList.toggle('done', debtBalance <= 0 || alloc.debtBalanceAfterPlannedPayment <= 0);
+    els.wfInvest.classList.toggle('done', alloc.invest > 0);
+    els.wfSavings.classList.toggle('done', alloc.savings > 0);
+    els.wfLuho.classList.toggle('done', alloc.luho > 0);
+
+    els.warnings.replaceChildren();
+    if (income <= 0) {
+      addWarning('Ilagay ang buwanang take-home income para makalkula ang allocation.');
+    }
+    if (alloc.essentialShortfall > 0) {
+      addWarning('Kulang ang income para sa essential expenses ng ' + fmt.format(alloc.essentialShortfall) + '. Walang inilaan na pera sa ibang categories.');
+    } else if (income > 0 && percent(essentials, income) > 60) {
+      addWarning('Ang essential expenses ay ' + percent(essentials, income).toFixed(1) + '% ng income. Lampas ito sa 60% reference threshold; suriin ang budget, pero hindi ito universal limit.');
+    }
+    if (debtBalance > 0 && debtMinimum <= 0) {
+      addWarning('May debt balance pero walang minimum payment input. Ilagay ang actual amount mula sa bill o loan statement; hindi ginagamit ang 3% assumption.');
+    }
+    if (alloc.minimumShortfall > 0) {
+      addWarning('Hindi sapat ang cash pagkatapos ng essential expenses para mabayaran ang required debt minimum. Shortfall: ' + fmt.format(alloc.minimumShortfall) + '.');
+    }
+    if (alloc.minimumInputExceedsBalance) {
+      addWarning('Mas mataas ang inilagay na minimum payment kaysa debt balance. Nilimitahan ang planned payment sa natitirang balance.');
+    }
+    if (alloc.efGap > 0 && alloc.ef <= 0 && income > essentials) {
+      addWarning('Walang na-allocate sa Emergency Fund dahil naubos ang available cash sa required payments o walang natitirang budget.');
+    }
+    if (Math.abs(alloc.total - income) > 0.01 && income >= essentials) {
+      addWarning('May internal allocation difference. I-check ang inputs bago gamitin ang result.');
+    }
+  }
+
+  [incomeEl, fixedEl, debtEl, debtMinEl, currentEFEl].forEach((el) => el.addEventListener('input', calculate));
+  [stabilityEl, styleEl].forEach((el) => el.addEventListener('change', calculate));
+  calculate();
+})();
+</script>
+</body>
+</html>
